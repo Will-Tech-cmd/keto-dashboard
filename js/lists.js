@@ -11,11 +11,13 @@ import {
   openQuantityModal, getConsumptionForDate, sumConsumption, setActiveDateKey,
 } from "./consumption.js";
 import { openAnalysisModal } from "./analysis.js";
-import { showToast, nutriTilesHtml, gradeDotHtml } from "./ui.js";
+import { showToast, nutriTilesHtml, gradeDotHtml, bindBackClose } from "./ui.js";
 import { gewichtsBericht, trendSatz, zielAbgleichSatz, tagesnummer, kgProWoche } from "./gewicht.js";
 import { openGewichtModal } from "./gewicht-eingabe.js";
 import { ikon } from "./ikonen.js";
 import { mengeText } from "./einkauf.js";
+import { ABTEILUNGEN, UNSORTIERT, ladeKarte, lerne, setzeAbteilung, gruppiere, istSortiert, schluessel, zuordnungAusAntwort } from "./abteilung.js";
+import { hasApiKey, sortiereEinkauf, describeAiError } from "./ai.js";
 
 let activeSubtab = "favorites"; // "favorites" | "noGo" | "shopping" | "history" | "evaluation"
 let historyPeriodDays = 7; // 7 | 30 | 90 | null (null = alle)
@@ -449,6 +451,7 @@ function renderShopping(body) {
 function renderShoppingList(body) {
   const el = body.querySelector("#shopList");
   const items = Store.get().shoppingList;
+  const karte = ladeKarte();
 
   // Offen zuerst, Erledigtes gesammelt darunter — beim Einkaufen zählt, was noch fehlt.
   const open = items.filter(i => !i.checked);
@@ -457,7 +460,7 @@ function renderShoppingList(body) {
   // mit `.list-item`-Zeilen darin. Der Haken tritt hier nur an die Stelle, an der sonst die
   // Ampel steht.
   const group = (title, list) => list.length === 0 ? "" : `
-    <div class="klar-eyebrow gruppen-titel">${title} · ${list.length}</div>
+    <div class="klar-eyebrow gruppen-titel">${esc(title)} · ${list.length}</div>
     <div class="klar-list-card">
       ${list.map(item => `
         <label class="list-item einkauf-zeile ${item.checked ? "checked" : ""}" data-id="${item.id}">
@@ -471,13 +474,32 @@ function renderShoppingList(body) {
     </div>
   `;
 
+  // Nach Abteilungen gruppiert, sobald mindestens ein offener Artikel eine gemerkte
+  // Abteilung hat (abteilung.js). Vorher bleibt die Liste flach wie bisher — eine einzige
+  // Gruppe „Noch nicht sortiert" wäre nur ein umbenanntes „Offen".
+  const sortiert = istSortiert(open, karte);
+  const offenHtml = sortiert
+    ? gruppiere(open, karte).map(g => group(g.abteilung, g.items)).join("")
+    : group("Offen", open);
+
+  // Der KI-Knopf schickt nur Artikel ohne gemerkte Abteilung: von Hand korrigierte
+  // Zuordnungen (langer Druck auf den Artikel) bleiben so stehen, und bekannte Artikel
+  // kosten keinen weiteren Aufruf.
+  const unsortiert = open.filter(i => !ABTEILUNGEN.includes(karte[schluessel(i.text)]));
+  const kiKnopf = hasApiKey() && unsortiert.length
+    ? `<button class="btn ghost" id="sortiereBtn" style="margin:2px 0 6px">${ikon("ki", { groesse: 17 })} ${sortiert ? `${unsortiert.length} neue nach Abteilung sortieren` : "Mit KI nach Abteilung sortieren"}</button>
+       <p class="hint" id="sortiereStatus" style="margin:0 0 6px;min-height:0"></p>`
+    : "";
+
   el.innerHTML = (items.length === 0
     ? emptyState("einkauf", "Einkaufsliste ist leer. Trag oben ein, was fehlt.")
-    : group("Offen", open) + group("Erledigt", done))
-    + (done.length ? `<button class="btn ghost" id="clearChecked" style="margin-top:14px">Erledigte entfernen</button>` : "");
+    : kiKnopf + offenHtml + group("Erledigt", done))
+    + (done.length ? `<button class="btn ghost" id="clearChecked" style="margin-top:14px">Erledigte entfernen</button>` : "")
+    + (sortiert ? `<p class="hint" style="margin-top:12px;text-align:center">Falsch einsortiert? Artikel lange drücken.</p>` : "");
 
   el.querySelectorAll(".einkauf-zeile").forEach(row => {
     const id = row.dataset.id;
+    const item = items.find(i => i.id === id);
     row.querySelector('input[type="checkbox"]').addEventListener("change", () => {
       Store.toggleShoppingItem(id);
       renderShoppingList(body);
@@ -487,11 +509,89 @@ function renderShoppingList(body) {
       Store.removeShoppingItem(id);
       renderShoppingList(body);
     });
+    if (item && !item.checked) beiLangemDruck(row, () => openAbteilungSheet(item, () => renderShoppingList(body)));
   });
 
   el.querySelector("#clearChecked")?.addEventListener("click", () => {
     Store.clearCheckedShoppingItems();
     renderShoppingList(body);
+  });
+
+  el.querySelector("#sortiereBtn")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    const status = el.querySelector("#sortiereStatus");
+    const namen = unsortiert.map(i => i.text);
+    btn.disabled = true;
+    status.textContent = `Gemini sortiert ${namen.length} Artikel …`;
+    try {
+      const neu = zuordnungAusAntwort(namen, await sortiereEinkauf(namen, ABTEILUNGEN));
+      lerne(neu);
+      const anzahl = Object.keys(neu).length;
+      showToast(anzahl < namen.length
+        ? `${anzahl} von ${namen.length} einsortiert — der Rest bleibt unter „${UNSORTIERT}"`
+        : `${anzahl} Artikel nach Abteilung sortiert`);
+    } catch (err) {
+      showToast(describeAiError(err));
+    }
+    renderShoppingList(body);
+  });
+}
+
+/**
+ * Langer Druck (½ s) auf eine Zeile. Die Zeile ist ein <label> — ein normaler Tipp hakt ab.
+ * Nach einem langen Druck muss der folgende Klick deshalb verschluckt werden, sonst wäre
+ * der Artikel nach dem Umsortieren zusätzlich abgehakt. Bewegt sich der Finger (Scrollen),
+ * gilt es nicht als langer Druck.
+ */
+function beiLangemDruck(el, aktion) {
+  let timer = null, ausgeloest = false, start = null;
+  const ab = () => { clearTimeout(timer); timer = null; };
+  el.addEventListener("pointerdown", (e) => {
+    if (e.target.closest('[data-action="remove"]')) return;
+    ausgeloest = false;
+    start = { x: e.clientX, y: e.clientY };
+    timer = setTimeout(() => { ausgeloest = true; timer = null; aktion(); }, 500);
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (timer && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) ab();
+  });
+  el.addEventListener("pointerup", ab);
+  el.addEventListener("pointercancel", ab);
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
+  el.addEventListener("click", (e) => {
+    if (ausgeloest) { e.preventDefault(); e.stopPropagation(); ausgeloest = false; }
+  }, true);
+}
+
+/** Abteilung eines Artikels von Hand ändern — gilt ab jetzt für jeden Artikel mit diesem Namen. */
+function openAbteilungSheet(item, onDone) {
+  const aktuell = ladeKarte()[schluessel(item.text)];
+  const overlay = document.createElement("div");
+  overlay.className = "klar-sheet-overlay";
+  overlay.innerHTML = `
+    <div class="klar-sheet">
+      <div class="klar-sheet-handle"></div>
+      <div class="klar-sheet-title">Abteilung</div>
+      <div class="klar-sheet-sub">${esc(item.text)} — gilt ab jetzt immer für diesen Artikel</div>
+      <div class="klar-list-card abteilung-wahl" style="margin-top:12px">
+        ${ABTEILUNGEN.map(a => `
+          <button type="button" class="list-item ${a === aktuell ? "aktiv" : ""}" data-abt="${esc(a)}">
+            <div class="info"><div class="name">${esc(a)}</div></div>
+            ${a === aktuell ? `<span class="klar-check on">✓</span>` : ""}
+          </button>
+        `).join("")}
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  const close = bindBackClose(() => overlay.remove());
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+  overlay.querySelectorAll("[data-abt]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      setzeAbteilung(item.text, btn.dataset.abt);
+      close();
+      onDone?.();
+    });
   });
 }
 

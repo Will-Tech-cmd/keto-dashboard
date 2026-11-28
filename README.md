@@ -238,6 +238,16 @@ stellen — und das änderte auch die Ringe auf der Startseite.
   einem Rezept, wird die Menge zur offenen Zeile addiert statt eine zweite anzulegen;
   erledigte Zeilen zählen dabei nicht. Nur Gramm oder Stück — „EL" oder „Packung" ließen
   sich nicht zusammenzählen (`js/einkauf.js`, Server-Spalten `menge`/`einheit`)
+- **Nach Abteilung im Laden sortieren** (mit Gemini-Schlüssel): „Mit KI nach Abteilung
+  sortieren" schickt die offenen Artikel ohne bekannte Abteilung an Gemini, das jeden einer
+  festen Liste zuordnet (Obst & Gemüse, Brot, Milch/Eier, Käse, Fleisch, Fisch, Tiefkühl, …,
+  Drogerie). Die offenen Artikel stehen danach in Gruppen in Ladenreihenfolge, neue Artikel
+  oben unter „Noch nicht sortiert". **Langer Druck auf einen Artikel** ändert seine Abteilung
+  von Hand. Gemerkt wird die Zuordnung „Artikelname → Abteilung" auf diesem Gerät
+  (`js/abteilung.js`), nicht am Listeneintrag: so kostet „Milch" nächste Woche keinen
+  KI-Aufruf, und das Sortieren schreibt keine Einträge um — sonst könnte es im Laden einen
+  Haken überschreiben, den das andere Handy gerade gesetzt hat. Preis: die Zuordnung
+  wandert nicht mit zum anderen Handy
 - Der Einkaufswagen setzt ein Produkt direkt auf die Einkaufsliste — in den Favoriten wie
   im Verlauf
 - Beim Eintippen bleibt der Fokus im Feld: Wort, Enter, Wort, Enter. Vorher zeichnete jedes

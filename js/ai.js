@@ -237,6 +237,46 @@ export async function erkenneRezept(text, { protokoll = null } = {}) {
   };
 }
 
+// Einkaufsliste nach Abteilungen. Die Abteilungen kommen als feste Liste mit (enum im
+// Schema), damit die Antwort nicht für jeden Artikel eine eigene Gruppe erfindet. Die
+// Artikel gehen nummeriert raus — so passt die Antwort auch, wenn das Modell einen Namen
+// anders schreibt (abteilung.js, zuordnungAusAntwort).
+export async function sortiereEinkauf(namen, abteilungen) {
+  const key = schluesselOderFehler();
+  const schema = {
+    type: "OBJECT",
+    properties: {
+      items: {
+        type: "ARRAY",
+        items: {
+          type: "OBJECT",
+          properties: {
+            nr: { type: "NUMBER" },
+            abteilung: { type: "STRING", enum: abteilungen },
+          },
+          required: ["nr", "abteilung"],
+        },
+      },
+    },
+    required: ["items"],
+  };
+  const prompt = `Ordne jeden Artikel einer Einkaufsliste der Abteilung zu, in der man ihn in einem typischen deutschen Supermarkt (Rewe, Edeka, Kaufland) findet. Erlaubte Abteilungen: ${abteilungen.join(" | ")}.
+
+Regeln:
+- Jeder Artikel bekommt genau eine Abteilung. Gib für JEDE Nummer einen Eintrag zurück.
+- Frische Ware nach dem Kühlregal: Butter, Sahne, Quark, Schmand, Eier → "Milch, Joghurt & Eier"; Aufschnitt, Hack, Speck → "Fleisch & Wurst".
+- Gewürze, Mehl, Backpulver, Süßstoff, Mandelmehl, Flohsamenschalen → "Backen & Gewürze".
+- Ketchup, Senf, Mayonnaise, Öl, Essig, Brühe → "Öl, Essig & Saucen".
+- Haushalt, Reinigung, Körperpflege, Papier → "Drogerie & Haushalt".
+- Unklar oder kein Lebensmittel und kein Haushaltsartikel → "Sonstiges".
+
+Antworte ausschließlich mit dem JSON-Objekt gemäß Schema.
+
+Artikel:
+${namen.map((n, i) => `${i + 1}. ${n}`).join("\n")}`;
+  return callGemini([{ text: prompt }], key, schema, { maxOutputTokens: 16384 });
+}
+
 /**
  * Schickt ein Bild direkt an Gemini (multimodal) — liest die Zutatenliste unmittelbar aus dem
  * Foto, ohne den Umweg über die lokale Texterkennung. Oft genauer als Tesseract bei schlecht
