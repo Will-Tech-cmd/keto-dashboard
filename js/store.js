@@ -980,6 +980,7 @@ export const Store = {
       return "neu";
     }
     if (e.aktion === "ergaenzt") {
+      if (e.text) e.item.text = e.text; // Menge aus dem Namen gelöst, siehe fuegeZusammen
       e.item.menge = e.menge;
       if (e.einheit) e.item.einheit = e.einheit;
       e.item.updatedAt = Date.now();

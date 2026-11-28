@@ -238,6 +238,14 @@ stellen — und das änderte auch die Ringe auf der Startseite.
   einem Rezept, wird die Menge zur offenen Zeile addiert statt eine zweite anzulegen;
   erledigte Zeilen zählen dabei nicht. Nur Gramm oder Stück — „EL" oder „Packung" ließen
   sich nicht zusammenzählen (`js/einkauf.js`, Server-Spalten `menge`/`einheit`)
+- **Mengen beim Eintippen werden abgetrennt**: „2x Flammkuchenteig", „500g Quark", „1,5 kg
+  Hack", „3 Eier", „2 Becher Sahne", „Milch 1 l" oder „Eier (6 Stk)" werden zu Name plus Menge
+  (Gramm, Milliliter oder Stück; Verpackungswörter zählen als Stück). Steht die Sache schon
+  offen auf der Liste, wird addiert statt eine zweite Zeile angelegt. Nicht zerlegt werden
+  „10er Eier", „Cola Zero 1" oder „Kleenex 2" — eine nackte Zahl am Ende gehört oft zum
+  Namen. Ältere Einträge mit Menge im Namen werden nur für die Anzeige zerlegt und erst beim
+  nächsten Ergänzen bereinigt. Anlass war die Abteilungs-Zuordnung: sie merkt sich den
+  Namen, und mit Menge darin galt sie nur für genau diesen Text
 - **Nach Abteilung im Laden sortieren** (mit Gemini-Schlüssel): „Mit KI nach Abteilung
   sortieren" schickt die offenen Artikel ohne bekannte Abteilung an Gemini, das jeden einer
   festen Liste zuordnet (Obst & Gemüse, Brot, Milch/Eier, Käse, Fleisch, Fisch, Tiefkühl, …,

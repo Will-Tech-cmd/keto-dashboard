@@ -6,7 +6,7 @@
 // über die Server-Zeile (rows.js). Dazu: Stückzahl im Mengentext der Kochbuch-Zutat.
 import "./setup.mjs";
 const { Store } = await import("../js/store.js");
-const { zutatenFuerEinkauf, mengeText, fuegeZusammen } = await import("../js/einkauf.js");
+const { zutatenFuerEinkauf, mengeText, fuegeZusammen, zerlegeEingabe } = await import("../js/einkauf.js");
 const { ENTITAETEN, zutatenZuZeilen, zutatenAusZeilen, stueckAus } = await import("../js/rows.js");
 
 let fails = 0;
@@ -91,6 +91,50 @@ const r = zutatenAusZeilen(z);
 ok("kommt als stueck zurück", r[0].stueck === 4);
 ok("ohne Stück kein Feld", !("stueck" in r[1]));
 ok("stueckAus versteht Varianten", stueckAus("2 Stück") === 2 && stueckAus("1,5 St.") === 1.5 && stueckAus("200 g") === null);
+
+console.log("\n7) Menge beim Eintippen abtrennen");
+const fall = (t, text, menge, einheit) => {
+  const z = zerlegeEingabe(t);
+  ok(`"${t}" → ${text}${menge ? ` · ${menge} ${einheit}` : ""}`, z.text === text && z.menge === menge && z.einheit === einheit, JSON.stringify(z));
+};
+fall("2x flammkuchenteig", "flammkuchenteig", 2, "Stk");
+fall("2 x Flammkuchenteig", "Flammkuchenteig", 2, "Stk");
+fall("Flammkuchenteig 2x", "Flammkuchenteig", 2, "Stk");
+fall("Eier x6", "Eier", 6, "Stk");
+fall("3 Eier", "Eier", 3, "Stk");
+fall("500 g Quark", "Quark", 500, "g");
+fall("500g Quark", "Quark", 500, "g");
+fall("1,5 kg Hack", "Hack", 1500, "g");
+fall("Hack 500g", "Hack", 500, "g");
+fall("1 l Milch", "Milch", 1000, "ml");
+fall("Milch 1 l", "Milch", 1000, "ml");
+fall("200 ml Sahne", "Sahne", 200, "ml");
+fall("2 Becher Sahne", "Sahne", 2, "Stk");
+fall("2 Pck. Butter", "Butter", 2, "Stk");
+fall("Tomaten, 2 Dosen", "Tomaten", 2, "Stk");
+fall("Eier (6 Stk)", "Eier", 6, "Stk");
+fall("2-3 Zwiebeln", "Zwiebeln", 3, "Stk");
+// Was NICHT zerlegt werden darf
+fall("10er Eier", "10er Eier", null, null);
+fall("Cola Zero 1", "Cola Zero 1", null, null);
+fall("Kleenex 2", "Kleenex 2", null, null);
+fall("7up", "7up", null, null);
+fall("Küchenrolle", "Küchenrolle", null, null);
+fall("2", "2", null, null);
+ok("1500 ml → 1,5 l", mengeText(1500, "ml") === "1,5 l", mengeText(1500, "ml"));
+ok("ml über den Server", ENTITAETEN.einkauf.zuZeile({ id: "m", text: "Milch", checked: false, menge: 1000, einheit: "ml", updatedAt: 1 }, ctx).einheit === "ml");
+
+console.log("\n8) Eintippen über den Store: gleiche Sache addiert sich");
+Store.addShoppingPosten(zerlegeEingabe("2x Flammkuchenteig"));
+const a2 = Store.addShoppingPosten(zerlegeEingabe("flammkuchenteig 1x"));
+const teig = Store.get().shoppingList.filter(i => i.text.toLowerCase() === "flammkuchenteig");
+ok("eine Zeile mit 3 Stk", a2 === "ergaenzt" && teig.length === 1 && teig[0].menge === 3, JSON.stringify(teig));
+ok("ohne Menge doppelt → vorhanden, keine zweite Zeile", Store.addShoppingPosten(zerlegeEingabe("Flammkuchenteig")) === "vorhanden");
+Store.addShoppingItem("2x Pizzateig"); // alter Eintrag, Menge noch im Namen
+ok("alter Eintrag mit Menge im Namen: ohne Menge getippt → vorhanden", Store.addShoppingPosten(zerlegeEingabe("Pizzateig")) === "vorhanden");
+ok("mit Menge getippt → addiert und Name bereinigt", Store.addShoppingPosten(zerlegeEingabe("1x Pizzateig")) === "ergaenzt"
+  && Store.get().shoppingList.some(i => i.text === "Pizzateig" && i.menge === 3 && i.einheit === "Stk"),
+  JSON.stringify(Store.get().shoppingList.filter(i => /pizzateig/i.test(i.text))));
 
 console.log(fails ? `\n${fails} fehlgeschlagen.` : "\nAlles bestanden.");
 process.exit(fails ? 1 : 0);

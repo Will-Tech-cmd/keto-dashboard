@@ -14,6 +14,7 @@ const ok = (n, c, e = "") => { if (c) console.log("  PASS " + n); else { console
 
 console.log("\n1) Schlüssel");
 ok("Groß/Klein und Leerraum egal", schluessel("  Rote  Zwiebel ") === schluessel("rote zwiebel"));
+ok("Menge im Namen zählt nicht", schluessel("2x flammkuchenteig") === schluessel("Flammkuchenteig") && schluessel("Hack 500g") === "hack");
 
 console.log("\n2) Antwort des Modells → Zuordnung");
 const namen = ["Milch", "Zucchini", "Küchenrolle", "Rinderhack"];
@@ -54,6 +55,10 @@ setzeAbteilung("Tofu", "Gibt es nicht");
 ok("unbekannte Abteilung von Hand wird abgelehnt", ladeKarte()["tofu"] === "Käse");
 lerne({ "zucchini": "Obst & Gemüse" });
 ok("neues Lernen lässt alte Einträge stehen", ladeKarte()["tofu"] === "Käse" && ladeKarte()["milch"]);
+
+console.log("\n4b) Alte Schlüssel mit Menge werden beim Lesen übersetzt");
+localStorage.setItem("keto-dashboard-abteilungen", JSON.stringify({ "2x flammkuchenteig": "Brot & Backwaren" }));
+ok("'2x flammkuchenteig' gilt für 'Flammkuchenteig'", gruppiere([{ id: "t", text: "Flammkuchenteig" }], ladeKarte())[0].abteilung === "Brot & Backwaren");
 
 console.log("\n5) Feste Liste");
 ok("14 Abteilungen, Sonstiges zuletzt", ABTEILUNGEN.length === 14 && ABTEILUNGEN.at(-1) === "Sonstiges");
