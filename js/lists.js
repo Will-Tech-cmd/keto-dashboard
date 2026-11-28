@@ -15,7 +15,7 @@ import { showToast, nutriTilesHtml, gradeDotHtml, bindBackClose } from "./ui.js"
 import { gewichtsBericht, trendSatz, zielAbgleichSatz, tagesnummer, kgProWoche } from "./gewicht.js";
 import { openGewichtModal } from "./gewicht-eingabe.js";
 import { ikon } from "./ikonen.js";
-import { mengeText } from "./einkauf.js";
+import { mengeText, zerlegeEingabe } from "./einkauf.js";
 import { ABTEILUNGEN, UNSORTIERT, ladeKarte, lerne, setzeAbteilung, gruppiere, istSortiert, schluessel, zuordnungAusAntwort } from "./abteilung.js";
 import { hasApiKey, sortiereEinkauf, describeAiError } from "./ai.js";
 
@@ -438,7 +438,12 @@ function renderShopping(body) {
     e.preventDefault();
     const text = input.value.trim();
     if (!text) return;
-    Store.addShoppingItem(text);
+    // Menge abtrennen („2x Teig" → Teig · 2 Stk) und mit der Liste zusammenführen: steht
+    // „Teig" schon offen drauf, wird addiert statt eine zweite Zeile angelegt.
+    const posten = zerlegeEingabe(text);
+    const aktion = Store.addShoppingPosten(posten);
+    if (aktion === "vorhanden") showToast(`„${posten.text}" steht schon auf der Liste`);
+    else if (aktion === "ergaenzt") showToast(`${posten.text}: Menge ergänzt`);
     input.value = "";
     input.focus(); // Tastatur bleibt offen, der nächste Artikel kann direkt getippt werden.
     renderShoppingList(body);
@@ -462,15 +467,22 @@ function renderShoppingList(body) {
   const group = (title, list) => list.length === 0 ? "" : `
     <div class="klar-eyebrow gruppen-titel">${esc(title)} · ${list.length}</div>
     <div class="klar-list-card">
-      ${list.map(item => `
+      ${list.map(item => {
+        // Ältere Einträge tragen die Menge noch im Namen („2x flammkuchenteig"). Nur für die
+        // Anzeige zerlegen — der Eintrag selbst bleibt unangetastet, damit das bloße Anzeigen
+        // keinen Abgleich auslöst.
+        const z = item.menge > 0 ? { text: item.text, menge: item.menge, einheit: item.einheit } : zerlegeEingabe(item.text);
+        const menge = mengeText(z.menge, z.einheit);
+        return `
         <label class="list-item einkauf-zeile ${item.checked ? "checked" : ""}" data-id="${item.id}">
           <input type="checkbox" ${item.checked ? "checked" : ""} hidden>
           <span class="klar-check ${item.checked ? "on" : ""}">${item.checked ? "✓" : ""}</span>
-          <div class="info"><div class="name" title="${esc(item.text)}">${esc(item.text)}</div></div>
-          ${mengeText(item.menge, item.einheit) ? `<span class="einkauf-menge">${mengeText(item.menge, item.einheit)}</span>` : ""}
+          <div class="info"><div class="name" title="${esc(z.text)}">${esc(z.text)}</div></div>
+          ${menge ? `<span class="einkauf-menge">${menge}</span>` : ""}
           <button class="icon-btn" data-action="remove" title="Entfernen" aria-label="Entfernen">${ikon("loeschen", { groesse: 19 })}</button>
         </label>
-      `).join("")}
+      `;
+      }).join("")}
     </div>
   `;
 
@@ -520,7 +532,8 @@ function renderShoppingList(body) {
   el.querySelector("#sortiereBtn")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget;
     const status = el.querySelector("#sortiereStatus");
-    const namen = unsortiert.map(i => i.text);
+    // Ohne Mengen an Gemini: „Flammkuchenteig" statt „2x flammkuchenteig".
+    const namen = unsortiert.map(i => zerlegeEingabe(i.text).text);
     btn.disabled = true;
     status.textContent = `Gemini sortiert ${namen.length} Artikel …`;
     try {
@@ -572,7 +585,7 @@ function openAbteilungSheet(item, onDone) {
     <div class="klar-sheet">
       <div class="klar-sheet-handle"></div>
       <div class="klar-sheet-title">Abteilung</div>
-      <div class="klar-sheet-sub">${esc(item.text)} — gilt ab jetzt immer für diesen Artikel</div>
+      <div class="klar-sheet-sub">${esc(zerlegeEingabe(item.text).text)} — gilt ab jetzt immer für diesen Artikel</div>
       <div class="klar-list-card abteilung-wahl" style="margin-top:12px">
         ${ABTEILUNGEN.map(a => `
           <button type="button" class="list-item ${a === aktuell ? "aktiv" : ""}" data-abt="${esc(a)}">

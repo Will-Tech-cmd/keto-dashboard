@@ -14,6 +14,8 @@
 // Preis: die Zuordnung wandert nicht zum anderen Handy. Dort sortiert man selbst (mit
 // eigenem Gemini-Schlüssel), sonst bleibt die Liste dort ungruppiert wie bisher.
 
+import { zerlegeEingabe } from "./einkauf.js";
+
 /**
  * Die Abteilungen in der Reihenfolge, in der man sie in einem typischen deutschen
  * Supermarkt abläuft (Obst/Gemüse am Eingang, Kühlregal, Tiefkühl gegen Ende, Getränke
@@ -40,16 +42,21 @@ export const UNSORTIERT = "Noch nicht sortiert";
 
 const SPEICHER = "keto-dashboard-abteilungen";
 
-/** Schlüssel für die Zuordnung: Kleinschreibung, Leerraum zusammengezogen. */
+/** Schlüssel für die Zuordnung: Menge abgetrennt („2x Teig" → „teig"), Kleinschreibung,
+ *  Leerraum zusammengezogen. So passt „Flammkuchenteig" auch zu einem alten Eintrag
+ *  „2x flammkuchenteig" aus der Zeit, bevor Mengen beim Eintippen abgetrennt wurden. */
 export function schluessel(text) {
-  return String(text || "").trim().toLowerCase().replace(/\s+/g, " ");
+  return zerlegeEingabe(text).text.toLowerCase().replace(/\s+/g, " ");
 }
 
 /** Die gemerkte Zuordnung { schluessel: abteilung }. Leer, wenn nichts da oder unlesbar. */
 export function ladeKarte() {
   try {
     const k = JSON.parse(localStorage.getItem(SPEICHER));
-    return k && typeof k === "object" ? k : {};
+    if (!k || typeof k !== "object") return {};
+    // Ältere Schlüssel trugen noch die Menge („2x flammkuchenteig"). Beim Lesen auf die
+    // heutige Form bringen, statt sie still verwaisen zu lassen.
+    return Object.fromEntries(Object.entries(k).map(([s, a]) => [schluessel(s), a]));
   } catch {
     return {};
   }
