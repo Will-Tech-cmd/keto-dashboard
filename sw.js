@@ -5,7 +5,7 @@
 // Fassung aus und die frisch heruntergeladene wird erst beim ÜBERNÄCHSTEN Laden sichtbar.
 // Große, unveränderliche Dateien (Schrift, Symbole, vendor/) bleiben cache-first.
 
-const CACHE_NAME = "keto-dashboard-v91";
+const CACHE_NAME = "keto-dashboard-v92";
 const SCOPE = self.registration.scope; // funktioniert auch unter einem Unterpfad wie /keto-dashboard/
 
 const APP_SHELL = [
@@ -25,6 +25,7 @@ const APP_SHELL = [
   "./js/recipes.js",
   "./js/ingredient-parser.js",
   "./js/einkauf.js",
+  "./js/abteilung.js",
   "./js/tiktok.js",
   "./js/tiktok-import.js",
   "./js/sync.js",

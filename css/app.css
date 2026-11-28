@@ -883,6 +883,16 @@ body[data-design="klar"] .subtab-btn.active {
 }
 .einkauf-zeile.checked .einkauf-menge { text-decoration: line-through; opacity: .6; }
 
+/* Abteilung von Hand wählen (langer Druck auf einen Einkaufsartikel). Vierzehn Zeilen sind
+   höher als ein Handy-Bildschirm unter dem Blattkopf — die Liste scrollt in sich, statt das
+   Blatt über den oberen Rand zu schieben. Knöpfe statt Labels, damit sie sich wie Zeilen
+   verhalten, aber ohne den Knopf-Look. */
+.abteilung-wahl { max-height: min(58vh, 520px); overflow-y: auto; }
+.abteilung-wahl .list-item { width: 100%; text-align: left; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; }
+.abteilung-wahl .list-item.aktiv .name { font-weight: 700; color: var(--accent); }
+/* Ein langer Druck soll weder Text markieren noch das Kontextmenü des Browsers öffnen. */
+.einkauf-zeile { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
 /* Zubereitung im Rezept (nur aus einem Import, z.B. TikTok): nummerierte Schritte, Zahl in
    Akzentfarbe, damit man beim Kochen die Stelle wiederfindet. Gepflegt wird im Kochbuch. */
 .rezept-schritte { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
