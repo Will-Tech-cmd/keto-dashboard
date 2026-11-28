@@ -887,7 +887,15 @@ body[data-design="klar"] .subtab-btn.active {
    höher als ein Handy-Bildschirm unter dem Blattkopf — die Liste scrollt in sich, statt das
    Blatt über den oberen Rand zu schieben. Knöpfe statt Labels, damit sie sich wie Zeilen
    verhalten, aber ohne den Knopf-Look. */
-.abteilung-wahl { max-height: min(58vh, 520px); overflow-y: auto; }
+.abteilung-wahl { max-height: min(58vh, 520px); }
+/* Das Scrollen muss im Klar-Block stehen: `body[data-design="klar"] .klar-list-card` setzt
+   `overflow: hidden` (für die runden Ecken) und schlug eine einfache Klasse — die Liste war
+   auf Höhe begrenzt, ließ sich aber nicht scrollen, „Getränke" und „Drogerie" waren
+   unerreichbar. `overscroll-behavior: contain`, damit das Ende der Liste nicht die Seite
+   dahinter weiterschiebt. */
+body[data-design="klar"] .klar-list-card.abteilung-wahl {
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+}
 .abteilung-wahl .list-item { width: 100%; text-align: left; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; }
 .abteilung-wahl .list-item.aktiv .name { font-weight: 700; color: var(--accent); }
 /* Ein langer Druck soll weder Text markieren noch das Kontextmenü des Browsers öffnen. */
