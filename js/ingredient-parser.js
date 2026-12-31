@@ -30,7 +30,11 @@ const TRAILING_DESCRIPTORS = /[,\s]+\b(fein gehackt|gehackt|gewürfelt|gepresst|
 // mit leerer Mengenangabe). Nur mit folgendem Leerraum, damit "Olivenöl" unberührt bleibt.
 // Ein Zeichen je Durchlauf statt "+", sonst kann eine lange Strichfolge den Regex-Motor
 // in exponentielles Zurücksetzen treiben.
-const BULLET_PREFIX = /^\s*(?:\d+[.)]\s*)?(?:(?:[-–—•*·]|[oO](?=\s))\s*)*/;
+//
+// Ein Punkt mit ein oder zwei Ziffern dahinter ist keine Nummerierung, sondern eine
+// Dezimalzahl: aus "1.5 kg Mehl" wurden sonst 5 kg. Drei Ziffern bleiben bewusst außen vor —
+// "1.200 g" ist sicher nicht 1,2 g, sondern Tausenderpunkt oder "1." ohne Leerzeichen.
+const BULLET_PREFIX = /^\s*(?:\d+(?:\)|\.(?!\d{1,2}(?!\d)))\s*)?(?:(?:[-–—•*·]|[oO](?=\s))\s*)*/;
 // Was die Texterkennung aus einem Emoji macht. Auf TikTok und Instagram steht vor jeder
 // Zutat eines ("🥩 300g Rinderhack"), und Tesseract liest daraus Zeichensalat: "&) 300g
 // Rinderhack". Die Zeile fiel damit durch beide Mengen-Muster und landete samt Menge als
