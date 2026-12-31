@@ -42,6 +42,29 @@ for (const [zeile, name, gramm] of [
      e ? `${e.grams} g "${e.name}"` : "nicht erkannt");
 }
 
+// "1." am Zeilenanfang galt immer als Listennummer: "1.5 kg" wurde zu 5 kg.
+console.log("\nDezimalpunkt ist keine Nummerierung");
+for (const [zeile, name, gramm] of [
+  ["1.5 kg Mehl", "Mehl", 1500],
+  ["0.5 l Milch", "Milch", 500],
+  ["1.25kg Hack", "Hack", 1250],
+  ["1.5-2 kg Kartoffeln", "Kartoffeln", 1500],
+  ["- 1.5 kg Mehl", "Mehl", 1500],
+  ["2. 1.5 kg Mehl", "Mehl", 1500],
+  ["1,5 kg Mehl", "Mehl", 1500],
+  ["1. 200 g Zucker", "Zucker", 200],
+  ["1.200 g Zucker", "Zucker", 200],
+  ["12. 5 g Salz", "Salz", 5],
+  ["2)300 g Quark", "Quark", 300],
+  ["2) Eier", "Eier", null],
+  ["1.Eier", "Eier", null],
+  ["4. -Eier", "Eier", null],
+]) {
+  const e = eine(zeile);
+  ok(`"${zeile}" -> ${gramm ?? "?"} g ${name}`, e && e.name === name && e.grams === gramm,
+     e ? `${e.grams} g "${e.name}"` : "nicht erkannt");
+}
+
 console.log("\nAbschnittsueberschriften weiter ueberspringen");
 ok("'Zutaten:' wird verworfen", parseIngredientText("Zutaten:").length === 0);
 ok("'o Boden:' wird verworfen", parseIngredientText("o Boden:").length === 0,
